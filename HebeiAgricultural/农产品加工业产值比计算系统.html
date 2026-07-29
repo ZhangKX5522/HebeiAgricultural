@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>农产品加工业与农业产值比计算系统</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/dayjs.min.js"></script>
+<style>
+/* ========================= 基础变量与主题 ========================= */
+:root{
+  --bg:#f2f5fa; --bg-panel:#ffffff; --bg-elevated:#ffffff;
+  --text:#1b2537; --text-sub:#5b6b85; --text-faint:#8fa0ba;
+  --border:#e2e8f2; --border-strong:#c9d4e6;
+  --primary:#1e63d6; --primary-dark:#124aa8; --primary-soft:#e8f0ff;
+  --accent:#0fa968; --warn:#e08a1c; --danger:#e0463f;
+  --shadow: 0 4px 18px rgba(30,60,120,.08);
+  --radius: 14px;
+  --sidebar-w: 220px;
+  --card-grad: linear-gradient(135deg,#1e63d6 0%, #3f8ff0 100%);
+}
+[data-theme="dark"]{
+  --bg:#0d1420; --bg-panel:#141d2e; --bg-elevated:#1a2436;
+  --text:#e7edf7; --text-sub:#9fb0c9; --text-faint:#65769c;
+  --border:#243352; --border-strong:#324567;
+  --primary:#4b8bf0; --primary-dark:#2f66c4; --primary-soft:#1c2c4a;
+  --accent:#22c78a; --warn:#eda23c; --danger:#f16660;
+  --shadow: 0 4px 22px rgba(0,0,0,.35);
+  --card-grad: linear-gradient(135deg,#1c3f7a 0%, #2c5aa8 100%);
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; font-family:"PingFang SC","Microsoft YaHei","Segoe UI",Helvetica,Arial,sans-serif;
+  background:var(--bg); color:var(--text); font-size:14px; -webkit-font-smoothing:antialiased;
+  transition:background .25s ease,color .25s ease;
+}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:4px;}
+a{color:var(--primary);text-decoration:none;}
+button{font-family:inherit;}
+input,select,textarea{font-family:inherit;color:var(--text);}
+
+/* ========================= 布局 ========================= */
+#app{display:flex; height:100vh; overflow:hidden;}
+.sidebar{
+  width:var(--sidebar-w); flex-shrink:0; background:var(--bg-panel); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; padding:18px 12px; gap:4px;
+}
+.brand{display:flex; align-items:center; gap:10px; padding:6px 8px 18px 8px;}
+.brand .logo{
+  width:38px;height:38px;border-radius:10px;background:var(--card-grad);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px;
+  box-shadow:var(--shadow);
+}
+.brand .name{font-size:14px;font-weight:700;line-height:1.3;}
+.brand .name small{display:block;font-weight:400;font-size:11px;color:var(--text-faint);}
+.nav-item{
+  display:flex; align-items:center; gap:10px; padding:11px 12px; border-radius:10px; cursor:pointer;
+  color:var(--text-sub); font-size:13.5px; font-weight:500; transition:.18s;
+  user-select:none;
+}
+.nav-item .ic{width:18px;text-align:center;font-size:15px;}
+.nav-item:hover{background:var(--primary-soft); color:var(--primary);}
+.nav-item.active{background:var(--card-grad); color:#fff; box-shadow:var(--shadow);}
+.sidebar-foot{margin-top:auto; padding:10px 8px; font-size:11px; color:var(--text-faint); line-height:1.7;}
+
+.main{flex:1; display:flex; flex-direction:column; min-width:0;}
+.topbar{
+  height:60px; flex-shrink:0; display:flex; align-items:center; gap:14px; padding:0 22px;
+  border-bottom:1px solid var(--border); background:var(--bg-panel);
+}
+.topbar .title{font-size:16px;font-weight:700;}
+.topbar .sub{font-size:12px;color:var(--text-faint);}
+.topbar .spacer{flex:1;}
+.rec-name-input{
+  padding:8px 12px; border-radius:9px; border:1px solid var(--border); background:var(--bg);
+  min-width:220px; font-size:13px;
+}
+.icon-btn{
+  width:36px;height:36px;border-radius:9px;border:1px solid var(--border); background:var(--bg);
+  cursor:pointer; display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--text-sub);
+  transition:.15s;
+}
+.icon-btn:hover{border-color:var(--primary); color:var(--primary);}
+.btn{
+  padding:9px 16px; border-radius:9px; border:1px solid var(--border); background:var(--bg);
+  cursor:pointer; font-size:13px; font-weight:500; color:var(--text); transition:.15s; display:inline-flex;align-items:center;gap:6px;
+}
+.btn:hover{border-color:var(--primary); color:var(--primary);}
+.btn.primary{background:var(--card-grad); border:none; color:#fff; box-shadow:var(--shadow);}
+.btn.primary:hover{filter:brightness(1.06); color:#fff;}
+.btn.danger{color:var(--danger); border-color:var(--danger);}
+.btn.sm{padding:6px 10px;font-size:12px;border-radius:7px;}
+
+.content{flex:1; overflow-y:auto; padding:22px 26px 60px;}
+.panel{display:none; animation:fadeUp .35s ease;}
+.panel.active{display:block;}
+@keyframes fadeUp{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);}}
+
+.section-title{font-size:15px; font-weight:700; margin:26px 0 12px; display:flex;align-items:center;gap:8px;}
+.section-title:first-child{margin-top:0;}
+.section-title .bar{width:4px;height:14px;background:var(--primary);border-radius:2px;}
+.hint{font-size:12px; color:var(--text-faint); margin:-6px 0 12px 12px;}
+
+.card{
+  background:var(--bg-panel); border:1px solid var(--border); border-radius:var(--radius);
+  padding:18px 20px; box-shadow:var(--shadow);
+}
+.grid{display:grid; gap:16px;}
+.grid.cols-2{grid-template-columns:1fr 1fr;}
+.grid.cols-3{grid-template-columns:repeat(3,1fr);}
+.grid.cols-4{grid-template-columns:repeat(4,1fr);}
+@media (max-width:1100px){.grid.cols-3,.grid.cols-4{grid-template-columns:repeat(2,1fr);}}
+
+.field{display:flex; flex-direction:column; gap:6px; margin-bottom:14px;}
+.field label{font-size:12.5px; color:var(--text-sub); font-weight:500; display:flex; justify-content:space-between;}
+.field label .unit{color:var(--text-faint); font-weight:400;}
+.field input[type=number], .field input[type=text]{
+  padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); font-size:13.5px;
+  transition:.15s;
+}
+.field input:focus{outline:none; border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-soft);}
+.field input.invalid{border-color:var(--danger); box-shadow:0 0 0 3px rgba(224,70,63,.12);}
+.field .err{font-size:11px; color:var(--danger); display:none;}
+.field.has-err .err{display:block;}
+
+.radio-group{display:flex; gap:10px; margin-bottom:10px;}
+.radio-opt{
+  flex:1; padding:9px 10px; border:1px solid var(--border); border-radius:8px; text-align:center;
+  cursor:pointer; font-size:12.5px; color:var(--text-sub); transition:.15s;
+}
+.radio-opt.sel{border-color:var(--primary); background:var(--primary-soft); color:var(--primary); font-weight:600;}
+
+.kpi-row{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:22px;}
+.kpi-card{
+  border-radius:var(--radius); padding:20px 22px; position:relative; overflow:hidden; color:#fff;
+  box-shadow:var(--shadow);
+}
+.kpi-card.c1{background:linear-gradient(135deg,#1e63d6,#4f9bf0);}
+.kpi-card.c2{background:linear-gradient(135deg,#0fa968,#3fd39a);}
+.kpi-card.c3{background:linear-gradient(135deg,#e08a1c,#f2b45c);}
+.kpi-card .label{font-size:12.5px; opacity:.9;}
+.kpi-card .value{font-size:30px; font-weight:800; margin-top:8px; letter-spacing:.5px;}
+.kpi-card .value .unit{font-size:13px; font-weight:500; margin-left:6px; opacity:.85;}
+.kpi-card .desc{font-size:11.5px; margin-top:8px; opacity:.85;}
+.kpi-card .deco{position:absolute; right:-10px; top:-10px; font-size:64px; opacity:.15;}
+
+.charts-row{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;}
+.chart-box{height:320px;}
+.chart-box.full{grid-column:1/-1;}
+
+.trace-list{display:flex; flex-direction:column; gap:10px;}
+.trace-item{
+  border:1px solid var(--border); border-radius:10px; padding:12px 14px; background:var(--bg);
+}
+.trace-item .th{display:flex; justify-content:space-between; align-items:center; font-weight:700; font-size:13px;}
+.trace-item .th .res{color:var(--primary); font-family:Consolas,Menlo,monospace;}
+.trace-item .formula{font-size:12px; color:var(--text-sub); margin-top:4px;}
+.trace-item .sub{font-size:12px; color:var(--text-faint); margin-top:2px; font-family:Consolas,Menlo,monospace;}
+
+table{width:100%; border-collapse:collapse; font-size:12.5px;}
+th,td{padding:9px 10px; border-bottom:1px solid var(--border); text-align:right;}
+th:first-child,td:first-child{text-align:left;}
+thead th{color:var(--text-sub); font-weight:600; background:var(--bg);}
+tbody tr:hover{background:var(--primary-soft);}
+tr.total-row td{font-weight:700; background:var(--bg);}
+
+.badge{display:inline-block; padding:2px 8px; border-radius:20px; font-size:11px; font-weight:600;}
+.badge.ok{background:rgba(15,169,104,.15); color:var(--accent);}
+.badge.warn{background:rgba(224,138,28,.15); color:var(--warn);}
+.badge.danger{background:rgba(224,70,63,.15); color:var(--danger);}
+
+.record-actions{display:flex; gap:6px; justify-content:flex-end;}
+.empty-state{padding:60px 20px; text-align:center; color:var(--text-faint);}
+.empty-state .ic{font-size:38px; margin-bottom:10px;}
+
+.modal-mask{
+  position:fixed; inset:0; background:rgba(10,16,28,.5); display:none; align-items:center; justify-content:center; z-index:999;
+}
+.modal-mask.show{display:flex;}
+.modal{
+  width:520px; max-width:92vw; max-height:86vh; overflow:auto; background:var(--bg-panel); border-radius:16px;
+  padding:22px 24px; box-shadow:0 20px 60px rgba(0,0,0,.3); animation:fadeUp .25s ease;
+}
+.modal h3{margin:0 0 14px; font-size:16px;}
+.modal .foot{display:flex; justify-content:flex-end; gap:10px; margin-top:18px;}
+
+.help-block{margin-bottom:22px;}
+.help-block h4{font-size:14px; margin:0 0 8px; color:var(--primary);}
+.help-block p, .help-block li{font-size:13px; color:var(--text-sub); line-height:1.8;}
+.help-block table{margin-top:8px;}
+
+.toast-wrap{position:fixed; right:24px; bottom:24px; display:flex; flex-direction:column; gap:8px; z-index:1200;}
+.toast{
+  background:var(--bg-elevated); border:1px solid var(--border); box-shadow:var(--shadow); border-radius:10px;
+  padding:11px 16px; font-size:13px; min-width:220px; animation:fadeUp .25s ease; display:flex; align-items:center; gap:8px;
+}
+.toast.ok{border-left:4px solid var(--accent);}
+.toast.err{border-left:4px solid var(--danger);}
+.toast.info{border-left:4px solid var(--primary);}
+
+.coef-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:14px;}
+.coef-item{display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--bg);}
+.coef-item .lbl{font-size:12.5px; color:var(--text-sub);}
+.coef-item .lbl b{display:block; color:var(--text); font-size:13px;}
+.coef-item input{width:90px; text-align:right; padding:7px 8px; border-radius:7px; border:1px solid var(--border); background:var(--bg-panel);}
+
+.log-item{border-left:3px solid var(--primary); padding:8px 12px; margin-bottom:8px; background:var(--bg); border-radius:0 8px 8px 0; font-size:12.5px;}
+.log-item .t{color:var(--text-faint); font-size:11px;}
+
+.footer-note{margin-top:30px; text-align:center; font-size:11.5px; color:var(--text-faint);}
+
+@media print{
+  .sidebar,.topbar,.no-print{display:none !important;}
+  .content{padding:0;}
+  body{background:#fff;color:#000;}
+  .card{box-shadow:none;border:1px solid #ccc;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ========================= 侧边栏 ========================= -->
+  <div class="sidebar">
+    <div class="brand">
+      <div class="logo">农</div>
+      <div class="name">加工业产值比<small>计算与分析系统</small></div>
+    </div>
+    <div class="nav-item active" data-panel="input"><span class="ic">📝</span>数据录入</div>
+    <div class="nav-item" data-panel="result"><span class="ic">📊</span>计算结果</div>
+    <div class="nav-item" data-panel="history"><span class="ic">🗂️</span>历史记录</div>
+    <div class="nav-item" data-panel="settings"><span class="ic">⚙️</span>系数设置</div>
+    <div class="nav-item" data-panel="log"><span class="ic">🕘</span>变更日志</div>
+    <div class="nav-item" data-panel="help"><span class="ic">❓</span>帮助说明</div>
+    <div class="sidebar-foot">
+      测算依据：农加规〔2016〕51号<br>
+      冀农函〔2022〕137号<br>
+      数据仅保存在本地浏览器
+    </div>
+  </div>
+
+  <!-- ========================= 主区域 ========================= -->
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="title" id="pageTitle">数据录入</div>
+        <div class="sub" id="pageSub">录入地区原始统计数据，系统将自动完成全部测算</div>
+      </div>
+      <div class="spacer"></div>
+      <input class="rec-name-input" id="recName" placeholder="地区/年度名称，如：河北省2025年度">
+      <button class="icon-btn" id="themeBtn" title="切换深浅主题">🌙</button>
+      <button class="btn" id="btnNew">新建</button>
+      <button class="btn primary" id="btnSave">💾 保存记录</button>
+    </div>
+    <div class="content" id="content">
+
+      <!-- ================= 面板：数据录入 ================= -->
+      <div class="panel active" id="panel-input">
+
+        <div class="section-title"><span class="bar"></span>一、农业总产值构成（亿元）</div>
+        <div class="hint">取值参照统计部门公布的农林牧渔业总产值（不含农林牧渔服务业产值）</div>
+        <div class="card grid cols-4" id="agriFields"></div>
+
+        <div class="section-title"><span class="bar"></span>二、农产品仓储及相关服务（6个行业小类）</div>
+        <div class="hint">填写各小类"租赁及相关服务营收"，系统按设置中的测算比例系数与产值比例系数自动折算产值</div>
+        <div class="card">
+          <table id="storageInputTable"></table>
+        </div>
+
+        <div class="section-title"><span class="bar"></span>三、农产品加工企业产值来源数据</div>
+        <div class="card">
+          <div class="radio-group" id="enterpriseMethodGroup">
+            <div class="radio-opt sel" data-v="direct">直接录入本年规上营收</div>
+            <div class="radio-opt" data-v="growth">按上年营收+增长率推算</div>
+          </div>
+          <div class="grid cols-2" id="enterpriseFields"></div>
+        </div>
+
+        <div class="section-title"><span class="bar"></span>四、农产品市场加工产值来源数据</div>
+        <div class="card">
+          <div class="radio-group" id="marketMethodGroup">
+            <div class="radio-opt sel" data-v="auto">按农业总产值自动测算交易额</div>
+            <div class="radio-opt" data-v="manual">直接录入市场批发交易额</div>
+          </div>
+          <div class="grid cols-2" id="marketFields"></div>
+        </div>
+
+        <div class="section-title"><span class="bar"></span>备注说明</div>
+        <div class="card">
+          <div class="field">
+            <label>数据备注 / 来源说明</label>
+            <textarea id="remark" rows="3" style="padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);"></textarea>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:12px; margin-top:20px;">
+          <button class="btn primary" id="btnCalc">⚡ 开始计算</button>
+          <button class="btn" id="btnUndo">↶ 撤销上一次修改</button>
+          <button class="btn" id="btnLoadSample">载入报告示例数据</button>
+        </div>
+      </div>
+
+      <!-- ================= 面板：计算结果 ================= -->
+      <div class="panel" id="panel-result">
+        <div class="kpi-row">
+          <div class="kpi-card c1"><span class="deco">🌾</span><div class="label">农业总产值</div><div class="value"><span id="kpiAgri">0</span><span class="unit">亿元</span></div><div class="desc">农业+林业+牧业+渔业产值合计</div></div>
+          <div class="kpi-card c2"><span class="deco">🏭</span><div class="label">农产品加工业总产值</div><div class="value"><span id="kpiProc">0</span><span class="unit">亿元</span></div><div class="desc">初加工+仓储服务+加工企业+市场加工</div></div>
+          <div class="kpi-card c3"><span class="deco">⚖️</span><div class="label">农产品加工业产值比</div><div class="value"><span id="kpiRatio">0</span><span class="unit">: 1</span></div><div class="desc" id="kpiRatioDesc">与全国/历史数据对比</div></div>
+        </div>
+
+        <div class="section-title"><span class="bar"></span>加工业总产值构成分析</div>
+        <div class="charts-row">
+          <div class="card chart-box" id="chartPie"></div>
+          <div class="card chart-box" id="chartBar"></div>
+        </div>
+        <div class="charts-row">
+          <div class="card chart-box" id="chartRadar"></div>
+          <div class="card chart-box" id="chartGauge"></div>
+        </div>
+
+        <div class="section-title"><span class="bar"></span>历史趋势对比</div>
+        <div class="card chart-box full" id="chartTrend"></div>
+
+        <div class="section-title"><span class="bar"></span>四项产值明细表</div>
+        <div class="card">
+          <table id="resultTable"></table>
+        </div>
+
+        <div class="section-title"><span class="bar"></span>指标预警</div>
+        <div class="card" id="warnBox"></div>
+
+        <div class="section-title"><span class="bar"></span>完整计算过程（可追溯）</div>
+        <div class="card">
+          <div class="trace-list" id="traceList"></div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:20px;" class="no-print">
+          <button class="btn" id="btnExportJson">导出 JSON</button>
+          <button class="btn" id="btnExportCsv">导出 CSV</button>
+          <button class="btn" id="btnExportExcel">导出 Excel</button>
+          <button class="btn primary" id="btnPrint">🖨 打印/导出PDF报告</button>
+        </div>
+      </div>
+
+      <!-- ================= 面板：历史记录 ================= -->
+      <div class="panel" id="panel-history">
+        <div class="section-title"><span class="bar"></span>历史计算记录</div>
+        <div class="card">
+          <table id="historyTable">
+            <thead><tr><th>名称</th><th>农业总产值</th><th>加工业总产值</th><th>产值比</th><th>更新时间</th><th style="text-align:right;">操作</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty-state" id="historyEmpty" style="display:none;">
+            <div class="ic">🗂️</div>暂无历史记录，先在"数据录入"中保存一条记录吧
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= 面板：系数设置 ================= -->
+      <div class="panel" id="panel-settings">
+        <div class="section-title"><span class="bar"></span>核心比例系数（可配置，不写死）</div>
+        <div class="hint">以下系数默认值取自报告测算结果，均可按最新调查数据调整；调整后立即应用于新的计算</div>
+        <div class="card coef-grid" id="coefBasic"></div>
+
+        <div class="section-title"><span class="bar"></span>仓储服务测算比例系数（6个行业小类）</div>
+        <div class="card coef-grid" id="coefStorage"></div>
+
+        <div class="section-title"><span class="bar"></span>市场加工相关系数</div>
+        <div class="card coef-grid" id="coefMarket"></div>
+
+        <div style="display:flex; gap:10px; margin-top:20px;">
+          <button class="btn primary" id="btnSaveCoef">保存设置</button>
+          <button class="btn" id="btnResetCoef">恢复默认参数</button>
+          <button class="btn" id="btnExportCoef">导出参数配置</button>
+          <button class="btn" id="btnImportCoef">导入参数配置</button>
+          <input type="file" id="fileImportCoef" accept=".json" style="display:none;">
+        </div>
+      </div>
+
+      <!-- ================= 面板：变更日志 ================= -->
+      <div class="panel" id="panel-log">
+        <div class="section-title"><span class="bar"></span>数据变更日志</div>
+        <div class="hint">记录每次录入数据的修改内容、修改时间及修改前后数值</div>
+        <div class="card" id="logList"></div>
+        <div style="margin-top:14px;">
+          <button class="btn danger" id="btnClearLog">清空日志</button>
+        </div>
+      </div>
+
+      <!-- ================= 面板：帮助说明 ================= -->
+      <div class="panel" id="panel-help">
+        <div class="section-title"><span class="bar"></span>核心概念与指标体系</div>
+        <div class="card">
+          <div class="help-block">
+            <h4>1. 三个一级指标</h4>
+            <p>农业总产值、农产品加工业总产值、农产品加工业产值比。</p>
+            <p><b>农产品加工业产值比 = 农产品加工业总产值 ÷ 农业总产值</b>，用以衡量一个地区农产品加工业发展水平。</p>
+          </div>
+          <div class="help-block">
+            <h4>2. 农业总产值（4个二级指标）</h4>
+            <p>农业总产值 = 农业产值 + 林业产值 + 牧业产值 + 渔业产值，取值参照统计部门公布的农林牧渔业总产值（不包括农林牧渔服务业产值）。</p>
+          </div>
+          <div class="help-block">
+            <h4>3. 农产品加工业总产值（"四个产值"）</h4>
+            <ul>
+              <li><b>产地初加工产值</b>：农产品在田间、棚室或养殖生产基地进行的采收、分拣、净化、去皮、脱水、腌制、烤制、保鲜、包装等初级加工过程中所贡献的人工、物料等价值。计算公式：农业总产值 × 初加工比例系数。</li>
+              <li><b>农产品仓储及相关服务产值</b>：含农产品仓储产值（低温仓储、谷物仓储、棉花仓储、其他农产品仓储、中药材仓储）与相关服务产值（休闲观光采摘等）。计算公式：（租赁及相关服务营收 × 测算比例系数）÷ 产值比例系数。</li>
+              <li><b>农产品加工企业产值</b>：全省农产品加工企业所贡献的产值，是加工业总产值的主要部分。计算公式：规上农产品加工企业营收 ÷ 全口径比例系数 ÷ 产值比例系数。</li>
+              <li><b>农产品市场加工产值</b>：农产品在市场批发环节及初级农产品在市场交易过程中初加工所产生的产值。计算公式：（农产品市场批发交易额 × 测算比例系数）÷ 产值比例系数；交易额可由"农业总产值 × 商品率 × 批发环节加价倍数"自动测算，或直接录入。</li>
+            </ul>
+          </div>
+          <div class="help-block">
+            <h4>4. 过程指标（三级指标）说明</h4>
+            <table>
+              <thead><tr><th>系数名称</th><th>含义</th><th>报告默认值</th></tr></thead>
+              <tbody>
+                <tr><td>初加工比例系数</td><td>农产品初加工成本费用（转换为营业收入口径）占农业产值的比例</td><td>14.38%</td></tr>
+                <tr><td>产值比例系数</td><td>营业收入转换为产值所采用的比例，全国通用值，适用于仓储服务/加工企业/市场加工三处</td><td>97.5%</td></tr>
+                <tr><td>仓储测算比例系数（6类）</td><td>仓储及相关服务过程中租赁营收占全环节费用（营收）的比例，典型调查取得</td><td>低温463.68%/谷物162.5%/棉花302.5%/其余平均309.56%</td></tr>
+                <tr><td>全口径比例系数</td><td>以规上入统企业营收为基础测算全部加工企业营收所采用的比例，抽样调查取得</td><td>72.35%</td></tr>
+                <tr><td>市场加工测算比例系数</td><td>农产品市场交易过程中折算测算营收的比例</td><td>27.66%</td></tr>
+                <tr><td>商品率</td><td>农林牧渔业综合商品率，反映产品进入市场交易的比例</td><td>90%</td></tr>
+                <tr><td>批发加价倍数</td><td>农产品从"产地收购价"到"一级批发市场"的加价幅度倍数</td><td>1.5倍</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="help-block">
+            <h4>5. 数据填写规范与注意事项</h4>
+            <ul>
+              <li>所有产值、营收类数据统一以"亿元"为单位填写，比例系数以"%"填写。</li>
+              <li>农业总产值四项数据建议直接采用统计部门公布口径，不含农林牧渔服务业产值。</li>
+              <li>仓储及相关服务营收如无法逐类调查，可参照报告附件方法（产量×仓储费×仓储周期÷农、牧业总产值）自行测算后填入，本系统不强制要求。</li>
+              <li>规上企业营收可直接录入，也可通过"上年营收 × (1+增长率)"方式推算，二者选其一即可。</li>
+              <li>市场批发交易额建议优先使用调查数据，如无调查数据可使用系统自动测算（农业总产值×商品率×加价倍数）。</li>
+              <li>所有系数均可在"系数设置"中调整，调整后仅影响之后的计算，不会改变已保存的历史记录。</li>
+            </ul>
+          </div>
+          <div class="help-block">
+            <h4>6. 结果含义</h4>
+            <p>产值比越高，说明该地区农产品加工链条延伸越充分、加工业对农业的带动效应越强。报告显示全国2021-2025年度产值比分别为2.48、2.52、2.59、2.65、2.7；河北省2021-2025年度分别为2.05、2.22、2.32、2.38、2.57，呈连续增长态势。</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ========================= 通用弹窗 ========================= -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal" id="modalBox"></div>
+</div>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+/* =====================================================================
+   农产品加工业与农业产值比计算系统
+   —— 依据《农产品加工产值比测算》报告的计算逻辑、指标定义、公式及
+      统计口径实现的纯前端静态系统。全部固定参数均可在"系数设置"中配置。
+   ===================================================================== */
+
+/* ---------------------- 1. 基础配置与元数据 ---------------------- */
+const STORAGE_CATS = [
+  {key:'low_temp', label:'低温仓储'},
+  {key:'grain',    label:'谷物仓储'},
+  {key:'cotton',   label:'棉花仓储'},
+  {key:'other',    label:'其他农产品仓储'},
+  {key:'herb',     label:'中药材仓储'},
+  {key:'leisure',  label:'休闲观光活动'},
+];
+
+const DEFAULT_COEF = {
+  initialProcessingRatio: 14.38,   // 初加工比例系数 %
+  valueRatioGeneral: 97.5,         // 产值比例系数（通用）%
+  fullCaliberRatio: 72.35,         // 全口径比例系数 %
+  marketCalcRatio: 27.66,          // 市场加工测算比例系数 %
+  commodityRate: 90,               // 商品率 %
+  wholesaleMarkup: 1.5,            // 批发加价倍数
+  storage: {
+    low_temp: 463.68, grain: 162.5, cotton: 302.5,
+    other: 309.56, herb: 309.56, leisure: 309.56
+  }
+};
+
+const LS_KEYS = {
+  records:'nc_records', coef:'nc_coefficients', log:'nc_changelog',
+  draft:'nc_draft', theme:'nc_theme'
+};
+
+/* ---------------------- 2. 工具函数 ---------------------- */
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+const uid = () => 'r_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const nowStr = () => dayjs ? dayjs().format('YYYY-MM-DD HH:mm:ss') : new Date().toLocaleString();
+const round2 = v => Math.round((v + Number.EPSILON) * 100) / 100;
+const fmt = v => { if(v===undefined||v===null||isNaN(v)) return '0.00'; return round2(v).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+const clampNum = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+
+function saveLS(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+function loadLS(key, def){ try{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; }catch(e){ return def; } }
+
+function toast(msg, type='info'){
+  const wrap = $('#toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = (type==='ok'?'✅ ':type==='err'?'⚠️ ':'ℹ️ ') + msg;
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); }, 2600);
+}
+
+function animateNumber(el, to, decimals=2){
+  const from = parseFloat(el.dataset.val || '0');
+  const dur = 600; const start = performance.now();
+  function step(t){
+    const p = Math.min(1,(t-start)/dur);
+    const eased = 1 - Math.pow(1-p, 3);
+    const cur = from + (to-from)*eased;
+    el.textContent = cur.toLocaleString('zh-CN',{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+    if(p<1) requestAnimationFrame(step); else el.dataset.val = to;
+  }
+  requestAnimationFrame(step);
+}
+
+function downloadFile(filename, content, mime){
+  const blob = new Blob([content], {type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+}
+
+/* ---------------------- 3. 全局状态 ---------------------- */
+let COEF = loadLS(LS_KEYS.coef, JSON.parse(JSON.stringify(DEFAULT_COEF)));
+let RECORDS = loadLS(LS_KEYS.records, []);
+let CHANGELOG = loadLS(LS_KEYS.log, []);
+let CURRENT_ID = null;          // 当前正在编辑的记录 id（null=新建未保存）
+let UNDO_STACK = [];            // 输入撤销栈
+let LAST_RESULT = null;         // 最近一次计算结果
+
+function emptyInputs(){
+  return {
+    agri: {crop:0, forestry:0, animal:0, fishery:0},
+    storageRent: {low_temp:0, grain:0, cotton:0, other:0, herb:0, leisure:0},
+    enterprise: {method:'direct', aboveScaleRevenue:0, prevYearRevenue:0, growthRate:0},
+    market: {method:'auto', manualTradeAmount:0},
+    remark: ''
+  };
+}
+let INPUTS = loadLS(LS_KEYS.draft, null) || emptyInputs();
+
+/* ---------------------- 4. 计算引擎（核心，严格对照报告公式） ---------------------- */
+function compute(inputs, coef){
+  const trace = [];
+  const agri = inputs.agri;
+  const agriTotal = clampNum(agri.crop)+clampNum(agri.forestry)+clampNum(agri.animal)+clampNum(agri.fishery);
+  trace.push({title:'农业总产值', formula:'农业产值 + 林业产值 + 牧业产值 + 渔业产值',
+    sub:`${fmt(agri.crop)} + ${fmt(agri.forestry)} + ${fmt(agri.animal)} + ${fmt(agri.fishery)}`, result:agriTotal});
+
+  // (1) 产地初加工产值 = 农业总产值 × 初加工比例系数
+  const initVal = agriTotal * coef.initialProcessingRatio/100;
+  trace.push({title:'① 产地初加工产值', formula:'农业总产值 × 初加工比例系数',
+    sub:`${fmt(agriTotal)} × ${coef.initialProcessingRatio}%`, result:initVal});
+
+  // (2) 农产品仓储及相关服务产值
+  const storageDetail = STORAGE_CATS.map(cat=>{
+    const rent = clampNum(inputs.storageRent[cat.key]);
+    const ratio = clampNum(coef.storage[cat.key]);
+    const measured = rent * ratio/100;
+    const value = measured / (coef.valueRatioGeneral/100);
+    return {...cat, rent, ratio, measured, value};
+  });
+  const storageTotal = storageDetail.reduce((s,c)=>s+c.value,0);
+  trace.push({title:'② 农产品仓储及相关服务产值', formula:'Σ（各行业小类租赁营收 × 测算比例系数 ÷ 产值比例系数）',
+    sub:storageDetail.map(c=>`${c.label}:${fmt(c.value)}`).join(' + '), result:storageTotal});
+
+  // (3) 农产品加工企业产值
+  let aboveScale;
+  if(inputs.enterprise.method==='growth'){
+    aboveScale = clampNum(inputs.enterprise.prevYearRevenue) * (1 + clampNum(inputs.enterprise.growthRate)/100);
+  } else {
+    aboveScale = clampNum(inputs.enterprise.aboveScaleRevenue);
+  }
+  const enterpriseValue = aboveScale / (coef.fullCaliberRatio/100) / (coef.valueRatioGeneral/100);
+  trace.push({title:'③ 农产品加工企业产值', formula:'规上农产品加工企业营收 ÷ 全口径比例系数 ÷ 产值比例系数',
+    sub:`${fmt(aboveScale)} ÷ ${coef.fullCaliberRatio}% ÷ ${coef.valueRatioGeneral}%`, result:enterpriseValue});
+
+  // (4) 农产品市场加工产值
+  let tradeAmount;
+  if(inputs.market.method==='manual'){
+    tradeAmount = clampNum(inputs.market.manualTradeAmount);
+  } else {
+    tradeAmount = agriTotal * coef.commodityRate/100 * coef.wholesaleMarkup;
+  }
+  const marketMeasured = tradeAmount * coef.marketCalcRatio/100;
+  const marketValue = marketMeasured / (coef.valueRatioGeneral/100);
+  trace.push({title:'④ 农产品市场加工产值', formula: inputs.market.method==='manual'
+      ? '市场批发交易额 × 测算比例系数 ÷ 产值比例系数'
+      : '（农业总产值 × 商品率 × 批发加价倍数）× 测算比例系数 ÷ 产值比例系数',
+    sub:`交易额${fmt(tradeAmount)} × ${coef.marketCalcRatio}% ÷ ${coef.valueRatioGeneral}%`, result:marketValue});
+
+  const processingTotal = initVal + storageTotal + enterpriseValue + marketValue;
+  trace.push({title:'农产品加工业总产值', formula:'① 产地初加工产值 + ② 仓储及相关服务产值 + ③ 加工企业产值 + ④ 市场加工产值',
+    sub:`${fmt(initVal)} + ${fmt(storageTotal)} + ${fmt(enterpriseValue)} + ${fmt(marketValue)}`, result:processingTotal});
+
+  const ratio = agriTotal>0 ? processingTotal/agriTotal : 0;
+  trace.push({title:'农产品加工业产值比', formula:'农产品加工业总产值 ÷ 农业总产值',
+    sub:`${fmt(processingTotal)} ÷ ${fmt(agriTotal)}`, result:ratio, isRatio:true});
+
+  return {agriTotal, initVal, storageDetail, storageTotal, aboveScale, enterpriseValue,
+    tradeAmount, marketMeasured, marketValue, processingTotal, ratio, trace};
+}
+
+/* ---------------------- 5. 变更日志 / 撤销 ---------------------- */
+function pushChangeLog(field, oldVal, newVal){
+  CHANGELOG.unshift({time:nowStr(), field, oldVal, newVal});
+  if(CHANGELOG.length>300) CHANGELOG.length = 300;
+  saveLS(LS_KEYS.log, CHANGELOG);
+}
+function snapshotForUndo(){
+  UNDO_STACK.push(JSON.parse(JSON.stringify(INPUTS)));
+  if(UNDO_STACK.length>50) UNDO_STACK.shift();
+}
+function doUndo(){
+  if(UNDO_STACK.length===0){ toast('没有可撤销的操作','info'); return; }
+  INPUTS = UNDO_STACK.pop();
+  renderInputPanel();
+  saveDraft();
+  toast('已撤销上一次修改','ok');
+}
+
+/* ---------------------- 6. 草稿自动保存 ---------------------- */
+let saveTimer = null;
+function saveDraft(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{ saveLS(LS_KEYS.draft, INPUTS); }, 300);
+}
+
+/* ---------------------- 7. 渲染：数据录入面板 ---------------------- */
+const AGRI_META = [
+  {key:'crop', label:'农业产值'}, {key:'forestry', label:'林业产值'},
+  {key:'animal', label:'牧业产值'}, {key:'fishery', label:'渔业产值'},
+];
+
+function inputField(label, unit, value, onChange, opts={}){
+  const wrap = document.createElement('div'); wrap.className='field';
+  wrap.innerHTML = `<label>${label} <span class="unit">${unit}</span></label>
+    <input type="number" step="any" value="${value}">
+    <div class="err">请输入不小于0的有效数字</div>`;
+  const inp = wrap.querySelector('input');
+  inp.addEventListener('input', ()=>{
+    const v = inp.value;
+    const num = parseFloat(v);
+    if(v!=='' && (isNaN(num) || num<0)){ wrap.classList.add('has-err'); }
+    else{ wrap.classList.remove('has-err'); onChange(isNaN(num)?0:num); }
+  });
+  if(opts.disabled) inp.disabled = true;
+  return wrap;
+}
+
+function renderInputPanel(){
+  // 农业总产值
+  const agriBox = $('#agriFields'); agriBox.innerHTML='';
+  AGRI_META.forEach(m=>{
+    agriBox.appendChild(inputField(m.label, '亿元', INPUTS.agri[m.key]||0, v=>{
+      snapshotForUndo(); const old = INPUTS.agri[m.key]; INPUTS.agri[m.key]=v;
+      pushChangeLog(m.label, old, v); saveDraft();
+    }));
+  });
+
+  // 仓储表
+  const tbl = $('#storageInputTable');
+  tbl.innerHTML = `<thead><tr><th>行业小类</th><th>租赁及相关服务营收（亿元）</th><th>测算比例系数（%）</th><th>产值比例系数（%）</th><th>折算产值（亿元）</th></tr></thead><tbody></tbody>`;
+  const tbody = tbl.querySelector('tbody');
+  STORAGE_CATS.forEach(cat=>{
+    const tr = document.createElement('tr');
+    const rent = INPUTS.storageRent[cat.key]||0;
+    const ratio = COEF.storage[cat.key];
+    const val = (rent*ratio/100)/(COEF.valueRatioGeneral/100);
+    tr.innerHTML = `<td>${cat.label}</td>
+      <td><input type="number" step="any" value="${rent}" style="width:110px;text-align:right;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);"></td>
+      <td style="color:var(--text-faint);">${ratio}</td>
+      <td style="color:var(--text-faint);">${COEF.valueRatioGeneral}</td>
+      <td style="font-weight:600;color:var(--primary);">${fmt(val)}</td>`;
+    const inp = tr.querySelector('input');
+    inp.addEventListener('input', ()=>{
+      snapshotForUndo();
+      const old = INPUTS.storageRent[cat.key];
+      const num = clampNum(inp.value);
+      INPUTS.storageRent[cat.key] = num;
+      pushChangeLog(cat.label+'-租赁营收', old, num);
+      saveDraft();
+      const v2 = (num*ratio/100)/(COEF.valueRatioGeneral/100);
+      tr.children[4].textContent = fmt(v2);
+    });
+    tbody.appendChild(tr);
+  });
+
+  // 企业方式
+  const emGroup = $('#enterpriseMethodGroup');
+  emGroup.querySelectorAll('.radio-opt').forEach(o=>{
+    o.classList.toggle('sel', o.dataset.v===INPUTS.enterprise.method);
+    o.onclick = ()=>{ INPUTS.enterprise.method=o.dataset.v; renderInputPanel(); saveDraft(); };
+  });
+  const efBox = $('#enterpriseFields'); efBox.innerHTML='';
+  if(INPUTS.enterprise.method==='direct'){
+    efBox.appendChild(inputField('本年规上农产品加工企业营收', '亿元', INPUTS.enterprise.aboveScaleRevenue||0, v=>{
+      snapshotForUndo(); const old=INPUTS.enterprise.aboveScaleRevenue; INPUTS.enterprise.aboveScaleRevenue=v;
+      pushChangeLog('规上企业营收', old, v); saveDraft();
+    }));
+  } else {
+    efBox.appendChild(inputField('上年规上农产品加工企业营收', '亿元', INPUTS.enterprise.prevYearRevenue||0, v=>{
+      snapshotForUndo(); const old=INPUTS.enterprise.prevYearRevenue; INPUTS.enterprise.prevYearRevenue=v;
+      pushChangeLog('上年规上企业营收', old, v); saveDraft();
+    }));
+    efBox.appendChild(inputField('同比增长率', '%', INPUTS.enterprise.growthRate||0, v=>{
+      snapshotForUndo(); const old=INPUTS.enterprise.growthRate; INPUTS.enterprise.growthRate=v;
+      pushChangeLog('企业营收增长率', old, v); saveDraft();
+    }));
+  }
+
+  // 市场方式
+  const mmGroup = $('#marketMethodGroup');
+  mmGroup.querySelectorAll('.radio-opt').forEach(o=>{
+    o.classList.toggle('sel', o.dataset.v===INPUTS.market.method);
+    o.onclick = ()=>{ INPUTS.market.method=o.dataset.v; renderInputPanel(); saveDraft(); };
+  });
+  const mfBox = $('#marketFields'); mfBox.innerHTML='';
+  if(INPUTS.market.method==='manual'){
+    mfBox.appendChild(inputField('农产品市场批发交易额', '亿元', INPUTS.market.manualTradeAmount||0, v=>{
+      snapshotForUndo(); const old=INPUTS.market.manualTradeAmount; INPUTS.market.manualTradeAmount=v;
+      pushChangeLog('市场批发交易额', old, v); saveDraft();
+    }));
+  } else {
+    const agriTotal = AGRI_META.reduce((s,m)=>s+clampNum(INPUTS.agri[m.key]),0);
+    const auto = agriTotal*COEF.commodityRate/100*COEF.wholesaleMarkup;
+    const div = document.createElement('div'); div.className='field';
+    div.innerHTML = `<label>自动测算交易额 <span class="unit">= 农业总产值 × 商品率(${COEF.commodityRate}%) × 加价倍数(${COEF.wholesaleMarkup})</span></label>
+      <input type="text" value="${fmt(auto)} 亿元" disabled style="color:var(--text-faint);">`;
+    mfBox.appendChild(div);
+  }
+
+  $('#remark').value = INPUTS.remark || '';
+  $('#remark').oninput = (e)=>{ INPUTS.remark = e.target.value; saveDraft(); };
+}
+
+/* ---------------------- 8. 载入示例数据（来自报告原文） ---------------------- */
+function loadSample(){
+  snapshotForUndo();
+  INPUTS = {
+    agri:{crop:4175.03, forestry:261.38, animal:2296.95, fishery:392.42},
+    storageRent:{low_temp:264.65, grain:508.94, cotton:23.92, other:81.07, herb:78.46, leisure:104},
+    enterprise:{method:'direct', aboveScaleRevenue:8120.88, prevYearRevenue:0, growthRate:0},
+    market:{method:'manual', manualTradeAmount:9619.8},
+    remark:'报告示例数据：河北省2025年度农产品加工业产值比测算原始数据'
+  };
+  renderInputPanel(); saveDraft();
+  toast('已载入报告示例数据（河北省2025年度）','ok');
+}
+
+/* ---------------------- 9. 渲染：计算结果面板 ---------------------- */
+let charts = {};
+function initCharts(){
+  ['chartPie','chartBar','chartRadar','chartGauge','chartTrend'].forEach(id=>{
+    charts[id] = echarts.init(document.getElementById(id));
+  });
+  window.addEventListener('resize', ()=>Object.values(charts).forEach(c=>c.resize()));
+}
+function themeColors(){
+  const dark = document.documentElement.getAttribute('data-theme')==='dark';
+  return {text: dark? '#cfd9ec':'#3a4a63', axis: dark?'#324567':'#e2e8f2'};
+}
+
+function renderResult(res){
+  LAST_RESULT = res;
+  animateNumber($('#kpiAgri'), res.agriTotal);
+  animateNumber($('#kpiProc'), res.processingTotal);
+  animateNumber($('#kpiRatio'), res.ratio, 2);
+  $('#kpiRatioDesc').textContent = `农产品加工业总产值为农业总产值的 ${fmt(res.ratio)} 倍`;
+
+  const comps = [
+    {name:'产地初加工产值', value:round2(res.initVal)},
+    {name:'仓储及相关服务产值', value:round2(res.storageTotal)},
+    {name:'加工企业产值', value:round2(res.enterpriseValue)},
+    {name:'市场加工产值', value:round2(res.marketValue)},
+  ];
+  const tc = themeColors();
+
+  charts.chartPie.setOption({
+    title:{text:'加工业总产值构成占比', left:'center', top:6, textStyle:{fontSize:13, color:tc.text}},
+    tooltip:{trigger:'item', formatter:'{b}: {c}亿元 ({d}%)'},
+    legend:{bottom:0, textStyle:{color:tc.text, fontSize:11}},
+    series:[{type:'pie', radius:['38%','68%'], center:['50%','48%'],
+      itemStyle:{borderRadius:6, borderColor:'transparent', borderWidth:2},
+      label:{color:tc.text, fontSize:11},
+      data:comps, color:['#1e63d6','#0fa968','#e08a1c','#8a5ce0']}]
+  });
+
+  charts.chartBar.setOption({
+    title:{text:'四项产值对比（亿元）', left:'center', top:6, textStyle:{fontSize:13, color:tc.text}},
+    tooltip:{trigger:'axis'},
+    grid:{left:60, right:20, top:50, bottom:30},
+    xAxis:{type:'value', axisLine:{lineStyle:{color:tc.axis}}, axisLabel:{color:tc.text}, splitLine:{lineStyle:{color:tc.axis}}},
+    yAxis:{type:'category', data:comps.map(c=>c.name), axisLabel:{color:tc.text, fontSize:11}, axisLine:{lineStyle:{color:tc.axis}}},
+    series:[{type:'bar', data:comps.map(c=>c.value), itemStyle:{color:'#1e63d6', borderRadius:[0,6,6,0]}, barWidth:22}]
+  });
+
+  const maxV = Math.max(...comps.map(c=>c.value), 1)*1.2;
+  charts.chartRadar.setOption({
+    title:{text:'构成雷达图', left:'center', top:6, textStyle:{fontSize:13, color:tc.text}},
+    tooltip:{},
+    radar:{indicator:comps.map(c=>({name:c.name, max:maxV})), axisName:{color:tc.text, fontSize:10},
+      splitLine:{lineStyle:{color:tc.axis}}, axisLine:{lineStyle:{color:tc.axis}}, splitArea:{show:false}},
+    series:[{type:'radar', data:[{value:comps.map(c=>c.value), name:'产值(亿元)', areaStyle:{color:'rgba(30,99,214,.25)'}, lineStyle:{color:'#1e63d6'}, itemStyle:{color:'#1e63d6'}}]}]
+  });
+
+  charts.chartGauge.setOption({
+    title:{text:'产值比指标仪表盘', left:'center', top:6, textStyle:{fontSize:13, color:tc.text}},
+    series:[{type:'gauge', min:0, max:5, splitNumber:5,
+      axisLine:{lineStyle:{width:14, color:[[0.4,'#e0463f'],[0.6,'#e08a1c'],[1,'#0fa968']]}},
+      pointer:{width:5}, axisLabel:{color:tc.text, fontSize:10, distance:16},
+      detail:{formatter:v=>v.toFixed(2)+' : 1', fontSize:20, color:tc.text, offsetCenter:[0,'70%']},
+      data:[{value:round2(res.ratio)}]}]
+  });
+
+  renderTrendChart();
+  renderResultTable(res);
+  renderWarnBox(res);
+  renderTrace(res.trace);
+}
+
+function renderResultTable(res){
+  const tbl = $('#resultTable');
+  let rows = '';
+  STORAGE_CATS.forEach((cat,i)=>{
+    const d = res.storageDetail[i];
+    rows += `<tr><td>仓储-${cat.label}</td><td>${fmt(d.rent)}</td><td>${d.ratio}%</td><td>${fmt(d.measured)}</td><td>${fmt(d.value)}</td></tr>`;
+  });
+  tbl.innerHTML = `
+    <thead><tr><th>项目</th><th>基础营收(亿元)</th><th>测算比例系数</th><th>测算营收(亿元)</th><th>产值(亿元)</th></tr></thead>
+    <tbody>
+      ${rows}
+      <tr class="total-row"><td>仓储及相关服务产值合计</td><td colspan="3"></td><td>${fmt(res.storageTotal)}</td></tr>
+      <tr><td>加工企业产值</td><td>${fmt(res.aboveScale)}</td><td colspan="2">全口径÷产值比例折算</td><td>${fmt(res.enterpriseValue)}</td></tr>
+      <tr><td>市场加工产值</td><td>${fmt(res.tradeAmount)}</td><td colspan="2">${fmt(res.marketMeasured)}</td><td>${fmt(res.marketValue)}</td></tr>
+      <tr><td>产地初加工产值</td><td colspan="3"></td><td>${fmt(res.initVal)}</td></tr>
+      <tr class="total-row"><td>农产品加工业总产值</td><td colspan="3"></td><td>${fmt(res.processingTotal)}</td></tr>
+      <tr class="total-row"><td>农业总产值</td><td colspan="3"></td><td>${fmt(res.agriTotal)}</td></tr>
+      <tr class="total-row"><td>农产品加工业产值比</td><td colspan="3"></td><td>${fmt(res.ratio)} : 1</td></tr>
+    </tbody>`;
+}
+
+function renderWarnBox(res){
+  const box = $('#warnBox');
+  let html = '';
+  if(res.agriTotal<=0){ html += `<p><span class="badge danger">异常</span> 农业总产值为0或负数，计算结果不可信，请检查农业总产值四项输入。</p>`; }
+  if(res.ratio < 1){ html += `<p><span class="badge warn">提示</span> 产值比小于1:1，加工业总产值低于农业总产值，加工链条延伸不足。</p>`; }
+  else if(res.ratio >= 1 && res.ratio < 2){ html += `<p><span class="badge warn">提示</span> 产值比处于1~2区间，与农产品加工业发达地区（山东2.68、河南2.55）相比仍有差距。</p>`; }
+  else if(res.ratio >= 2 && res.ratio < 2.7){ html += `<p><span class="badge ok">正常</span> 产值比处于2~2.7区间，已接近全国平均水平（2025年全国约2.7:1）。</p>`; }
+  else { html += `<p><span class="badge ok">良好</span> 产值比已达到或超过全国平均水平。</p>`; }
+  const enterpriseShare = res.processingTotal>0 ? res.enterpriseValue/res.processingTotal*100 : 0;
+  if(enterpriseShare > 85){ html += `<p><span class="badge warn">结构提示</span> 加工企业产值占比高达 ${fmt(enterpriseShare)}%，产值结构较为集中，建议关注仓储服务、市场加工等环节数据的完整性。</p>`; }
+  if(!html) html = '<p style="color:var(--text-faint);">暂无预警信息</p>';
+  box.innerHTML = html;
+}
+
+function renderTrace(trace){
+  const list = $('#traceList'); list.innerHTML='';
+  trace.forEach(t=>{
+    const item = document.createElement('div'); item.className='trace-item';
+    item.innerHTML = `<div class="th"><span>${t.title}</span><span class="res">${fmt(t.result)}${t.isRatio?' : 1':' 亿元'}</span></div>
+      <div class="formula">公式：${t.formula}</div>
+      <div class="sub">= ${t.sub} = ${fmt(t.result)}${t.isRatio?'':'亿元'}</div>`;
+    list.appendChild(item);
+  });
+}
+
+function renderTrendChart(){
+  const tc = themeColors();
+  const sorted = [...RECORDS].sort((a,b)=>a.updatedAt-b.updatedAt);
+  const names = sorted.map(r=>r.name);
+  const ratios = sorted.map(r=>round2(r.result.ratio));
+  const agriV = sorted.map(r=>round2(r.result.agriTotal));
+  const procV = sorted.map(r=>round2(r.result.processingTotal));
+  charts.chartTrend.setOption({
+    title:{text:'历史记录趋势对比', left:'center', textStyle:{fontSize:13, color:tc.text}},
+    tooltip:{trigger:'axis'},
+    legend:{top:26, textStyle:{color:tc.text}},
+    grid:{left:60, right:60, top:70, bottom:40},
+    xAxis:{type:'category', data:names, axisLabel:{color:tc.text, fontSize:11, rotate: names.length>5?20:0}, axisLine:{lineStyle:{color:tc.axis}}},
+    yAxis:[
+      {type:'value', name:'亿元', axisLabel:{color:tc.text}, splitLine:{lineStyle:{color:tc.axis}}},
+      {type:'value', name:'产值比', axisLabel:{color:tc.text}, splitLine:{show:false}}
+    ],
+    series:[
+      {name:'农业总产值', type:'bar', data:agriV, itemStyle:{color:'#1e63d6'}},
+      {name:'加工业总产值', type:'bar', data:procV, itemStyle:{color:'#0fa968'}},
+      {name:'产值比', type:'line', yAxisIndex:1, data:ratios, itemStyle:{color:'#e08a1c'}, smooth:true, symbolSize:8}
+    ]
+  });
+}
+
+/* ---------------------- 10. 计算触发 ---------------------- */
+function runCalculate(showToast=true){
+  const res = compute(INPUTS, COEF);
+  renderResult(res);
+  switchPanel('result');
+  if(showToast) toast('计算完成，已生成完整测算报告','ok');
+  return res;
+}
+
+/* ---------------------- 11. 保存 / 历史记录管理 ---------------------- */
+function currentRecordName(){
+  const v = $('#recName').value.trim();
+  return v || ('测算记录-' + dayjs().format('YYYYMMDD-HHmmss'));
+}
+function saveRecord(){
+  const res = compute(INPUTS, COEF);
+  const name = currentRecordName();
+  const now = Date.now();
+  if(CURRENT_ID){
+    const idx = RECORDS.findIndex(r=>r.id===CURRENT_ID);
+    if(idx>-1){
+      RECORDS[idx] = {...RECORDS[idx], name, inputs:JSON.parse(JSON.stringify(INPUTS)),
+        coef:JSON.parse(JSON.stringify(COEF)), result:res, updatedAt:now};
+      saveLS(LS_KEYS.records, RECORDS);
+      toast('记录已更新：'+name, 'ok');
+      renderHistory(); renderResult(res);
+      return;
+    }
+  }
+  const rec = {id:uid(), name, inputs:JSON.parse(JSON.stringify(INPUTS)),
+    coef:JSON.parse(JSON.stringify(COEF)), result:res, createdAt:now, updatedAt:now};
+  RECORDS.unshift(rec);
+  CURRENT_ID = rec.id;
+  saveLS(LS_KEYS.records, RECORDS);
+  toast('记录已保存：'+name, 'ok');
+  renderHistory(); renderResult(res);
+}
+function newRecord(){
+  CURRENT_ID = null;
+  INPUTS = emptyInputs();
+  $('#recName').value = '';
+  renderInputPanel(); saveDraft();
+  switchPanel('input');
+  toast('已新建空白记录','info');
+}
+function loadRecord(id){
+  const rec = RECORDS.find(r=>r.id===id);
+  if(!rec) return;
+  CURRENT_ID = id;
+  INPUTS = JSON.parse(JSON.stringify(rec.inputs));
+  COEF = JSON.parse(JSON.stringify(rec.coef || COEF));
+  $('#recName').value = rec.name;
+  renderInputPanel(); renderSettingsPanel(); saveDraft();
+  const res = compute(INPUTS, COEF);
+  renderResult(res);
+  switchPanel('result');
+  toast('已加载记录：'+rec.name,'ok');
+}
+function duplicateRecord(id){
+  const rec = RECORDS.find(r=>r.id===id);
+  if(!rec) return;
+  const copy = JSON.parse(JSON.stringify(rec));
+  copy.id = uid(); copy.name = rec.name + '-副本'; copy.createdAt = Date.now(); copy.updatedAt = Date.now();
+  RECORDS.unshift(copy);
+  saveLS(LS_KEYS.records, RECORDS);
+  renderHistory();
+  toast('已复制记录：'+copy.name,'ok');
+}
+function deleteRecord(id){
+  confirmModal('确定删除该记录吗？此操作不可撤销。', ()=>{
+    RECORDS = RECORDS.filter(r=>r.id!==id);
+    saveLS(LS_KEYS.records, RECORDS);
+    if(CURRENT_ID===id) CURRENT_ID=null;
+    renderHistory();
+    toast('记录已删除','ok');
+  });
+}
+function renderHistory(){
+  const tbody = $('#historyTable tbody'); tbody.innerHTML='';
+  $('#historyEmpty').style.display = RECORDS.length? 'none':'block';
+  RECORDS.forEach(rec=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${rec.name}</td><td>${fmt(rec.result.agriTotal)}</td><td>${fmt(rec.result.processingTotal)}</td>
+      <td>${fmt(rec.result.ratio)} : 1</td><td>${dayjs(rec.updatedAt).format('YYYY-MM-DD HH:mm')}</td>
+      <td><div class="record-actions">
+        <button class="btn sm" onclick="loadRecord('${rec.id}')">加载</button>
+        <button class="btn sm" onclick="duplicateRecord('${rec.id}')">复制</button>
+        <button class="btn sm danger" onclick="deleteRecord('${rec.id}')">删除</button>
+      </div></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* ---------------------- 12. 系数设置面板 ---------------------- */
+function coefItem(label, key, path, unit){
+  const wrap = document.createElement('div'); wrap.className='coef-item';
+  const val = path.length===1 ? COEF[path[0]] : COEF[path[0]][path[1]];
+  wrap.innerHTML = `<div class="lbl"><b>${label}</b>报告默认值参考</div><div><input type="number" step="any" value="${val}"> <span style="color:var(--text-faint);font-size:12px;">${unit}</span></div>`;
+  const inp = wrap.querySelector('input');
+  inp.addEventListener('change', ()=>{
+    const num = clampNum(inp.value);
+    if(path.length===1) COEF[path[0]] = num; else COEF[path[0]][path[1]] = num;
+  });
+  return wrap;
+}
+function renderSettingsPanel(){
+  const basic = $('#coefBasic'); basic.innerHTML='';
+  basic.appendChild(coefItem('初加工比例系数', 'initialProcessingRatio', ['initialProcessingRatio'], '%'));
+  basic.appendChild(coefItem('产值比例系数（通用）', 'valueRatioGeneral', ['valueRatioGeneral'], '%'));
+  basic.appendChild(coefItem('全口径比例系数', 'fullCaliberRatio', ['fullCaliberRatio'], '%'));
+
+  const storage = $('#coefStorage'); storage.innerHTML='';
+  STORAGE_CATS.forEach(cat=>{
+    storage.appendChild(coefItem(cat.label+'测算比例系数', cat.key, ['storage', cat.key], '%'));
+  });
+
+  const market = $('#coefMarket'); market.innerHTML='';
+  market.appendChild(coefItem('市场加工测算比例系数', 'marketCalcRatio', ['marketCalcRatio'], '%'));
+  market.appendChild(coefItem('商品率', 'commodityRate', ['commodityRate'], '%'));
+  market.appendChild(coefItem('批发加价倍数', 'wholesaleMarkup', ['wholesaleMarkup'], '倍'));
+}
+function saveCoef(){
+  saveLS(LS_KEYS.coef, COEF);
+  renderInputPanel();
+  toast('系数设置已保存','ok');
+}
+function resetCoef(){
+  confirmModal('确定恢复为报告默认参数吗？', ()=>{
+    COEF = JSON.parse(JSON.stringify(DEFAULT_COEF));
+    saveLS(LS_KEYS.coef, COEF);
+    renderSettingsPanel(); renderInputPanel();
+    toast('已恢复默认参数','ok');
+  });
+}
+function exportCoef(){
+  downloadFile('系数配置_' + dayjs().format('YYYYMMDD_HHmmss') + '.json', JSON.stringify(COEF, null, 2), 'application/json');
+}
+function importCoefFile(file){
+  const reader = new FileReader();
+  reader.onload = e=>{
+    try{
+      const obj = JSON.parse(e.target.result);
+      COEF = {...DEFAULT_COEF, ...obj, storage:{...DEFAULT_COEF.storage, ...(obj.storage||{})}};
+      saveLS(LS_KEYS.coef, COEF);
+      renderSettingsPanel(); renderInputPanel();
+      toast('参数配置已导入','ok');
+    }catch(err){ toast('导入失败：文件格式不正确','err'); }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------------------- 13. 变更日志面板 ---------------------- */
+function renderLogPanel(){
+  const box = $('#logList');
+  if(!CHANGELOG.length){ box.innerHTML = '<div class="empty-state"><div class="ic">🕘</div>暂无变更记录</div>'; return; }
+  box.innerHTML = CHANGELOG.slice(0,200).map(l=>`
+    <div class="log-item"><div class="t">${l.time}</div>
+      <b>${l.field}</b>：${fmt(l.oldVal||0)} → <span style="color:var(--primary);font-weight:700;">${fmt(l.newVal||0)}</span>
+    </div>`).join('');
+}
+
+/* ---------------------- 14. 导出功能 ---------------------- */
+function buildExportRows(res){
+  const rows = [
+    {项目:'农业产值', '数值(亿元)':round2(INPUTS.agri.crop)},
+    {项目:'林业产值', '数值(亿元)':round2(INPUTS.agri.forestry)},
+    {项目:'牧业产值', '数值(亿元)':round2(INPUTS.agri.animal)},
+    {项目:'渔业产值', '数值(亿元)':round2(INPUTS.agri.fishery)},
+    {项目:'农业总产值合计', '数值(亿元)':round2(res.agriTotal)},
+    {项目:'产地初加工产值', '数值(亿元)':round2(res.initVal)},
+  ];
+  STORAGE_CATS.forEach((cat,i)=> rows.push({项目:'仓储-'+cat.label+'产值', '数值(亿元)':round2(res.storageDetail[i].value)}));
+  rows.push({项目:'仓储及相关服务产值合计', '数值(亿元)':round2(res.storageTotal)});
+  rows.push({项目:'农产品加工企业产值', '数值(亿元)':round2(res.enterpriseValue)});
+  rows.push({项目:'农产品市场加工产值', '数值(亿元)':round2(res.marketValue)});
+  rows.push({项目:'农产品加工业总产值', '数值(亿元)':round2(res.processingTotal)});
+  rows.push({项目:'农产品加工业产值比', '数值(亿元)':round2(res.ratio)+' : 1'});
+  return rows;
+}
+function exportJson(){
+  if(!LAST_RESULT) LAST_RESULT = compute(INPUTS, COEF);
+  const data = {name:currentRecordName(), inputs:INPUTS, coefficients:COEF, result:LAST_RESULT, exportedAt:nowStr()};
+  downloadFile((currentRecordName())+'.json', JSON.stringify(data,null,2), 'application/json');
+  toast('已导出 JSON 文件','ok');
+}
+function exportCsv(){
+  if(!LAST_RESULT) LAST_RESULT = compute(INPUTS, COEF);
+  const rows = buildExportRows(LAST_RESULT);
+  const header = Object.keys(rows[0]).join(',');
+  const body = rows.map(r=>Object.values(r).join(',')).join('\n');
+  downloadFile((currentRecordName())+'.csv', '\uFEFF'+header+'\n'+body, 'text/csv;charset=utf-8;');
+  toast('已导出 CSV 文件','ok');
+}
+function exportExcel(){
+  if(!LAST_RESULT) LAST_RESULT = compute(INPUTS, COEF);
+  const rows = buildExportRows(LAST_RESULT);
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '测算结果');
+  XLSX.writeFile(wb, (currentRecordName())+'.xlsx');
+  toast('已导出 Excel 文件','ok');
+}
+
+/* ---------------------- 15. 通用弹窗 ---------------------- */
+function confirmModal(msg, onOk){
+  const mask = $('#modalMask'); const box = $('#modalBox');
+  box.innerHTML = `<h3>操作确认</h3><p style="font-size:13px;color:var(--text-sub);">${msg}</p>
+    <div class="foot"><button class="btn" id="mCancel">取消</button><button class="btn primary" id="mOk">确定</button></div>`;
+  mask.classList.add('show');
+  $('#mCancel').onclick = ()=>mask.classList.remove('show');
+  $('#mOk').onclick = ()=>{ mask.classList.remove('show'); onOk(); };
+}
+
+/* ---------------------- 16. 面板切换 / 主题 ---------------------- */
+const PANEL_META = {
+  input:{title:'数据录入', sub:'录入地区原始统计数据，系统将自动完成全部测算'},
+  result:{title:'计算结果', sub:'农产品加工业与农业产值比 —— 完整可追溯的测算报告'},
+  history:{title:'历史记录', sub:'管理已保存的历史测算记录'},
+  settings:{title:'系数设置', sub:'配置报告中涉及的全部固定参数与比例系数'},
+  log:{title:'变更日志', sub:'查看数据修改历史，支持撤销恢复'},
+  help:{title:'帮助说明', sub:'了解指标定义、计算逻辑与填写规范'},
+};
+function switchPanel(name){
+  $$('.nav-item').forEach(n=>n.classList.toggle('active', n.dataset.panel===name));
+  $$('.panel').forEach(p=>p.classList.remove('active'));
+  $('#panel-'+name).classList.add('active');
+  $('#pageTitle').textContent = PANEL_META[name].title;
+  $('#pageSub').textContent = PANEL_META[name].sub;
+  if(name==='history') renderHistory();
+  if(name==='settings') renderSettingsPanel();
+  if(name==='log') renderLogPanel();
+  if(name==='result') refreshResultCharts();
+}
+
+/* 面板切换到"计算结果"时，图表容器此前处于 display:none 状态（宽高为0），
+   ECharts 在隐藏容器上 setOption 无法正确计算画布尺寸，导致图表空白。
+   这里在面板可见后，先强制 resize 让 ECharts 重新获取容器真实尺寸，
+   再根据最近一次计算结果重新渲染，确保任何时候切换到该页面图表都能正常显示。 */
+function refreshResultCharts(){
+  requestAnimationFrame(()=>{
+    Object.values(charts).forEach(c=>{ try{ c.resize(); }catch(e){} });
+    if(LAST_RESULT) renderResult(LAST_RESULT);
+  });
+}
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur==='dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next==='dark' ? 'dark' : '');
+  $('#themeBtn').textContent = next==='dark' ? '☀️' : '🌙';
+  saveLS(LS_KEYS.theme, next);
+  if(LAST_RESULT) renderResult(LAST_RESULT);
+}
+
+/* ---------------------- 17. 初始化 ---------------------- */
+function init(){
+  // 主题恢复
+  const theme = loadLS(LS_KEYS.theme, 'light');
+  if(theme==='dark'){ document.documentElement.setAttribute('data-theme','dark'); $('#themeBtn').textContent='☀️'; }
+
+  // 导航绑定
+  $$('.nav-item').forEach(n=> n.addEventListener('click', ()=>switchPanel(n.dataset.panel)));
+
+  // 顶部按钮
+  $('#themeBtn').addEventListener('click', toggleTheme);
+  $('#btnNew').addEventListener('click', newRecord);
+  $('#btnSave').addEventListener('click', saveRecord);
+
+  // 数据录入面板按钮
+  $('#btnCalc').addEventListener('click', ()=>runCalculate(true));
+  $('#btnUndo').addEventListener('click', doUndo);
+  $('#btnLoadSample').addEventListener('click', loadSample);
+
+  // 结果面板导出
+  $('#btnExportJson').addEventListener('click', exportJson);
+  $('#btnExportCsv').addEventListener('click', exportCsv);
+  $('#btnExportExcel').addEventListener('click', exportExcel);
+  $('#btnPrint').addEventListener('click', ()=>window.print());
+
+  // 系数设置
+  $('#btnSaveCoef').addEventListener('click', saveCoef);
+  $('#btnResetCoef').addEventListener('click', resetCoef);
+  $('#btnExportCoef').addEventListener('click', exportCoef);
+  $('#btnImportCoef').addEventListener('click', ()=>$('#fileImportCoef').click());
+  $('#fileImportCoef').addEventListener('change', e=>{ if(e.target.files[0]) importCoefFile(e.target.files[0]); });
+
+  // 变更日志
+  $('#btnClearLog').addEventListener('click', ()=>confirmModal('确定清空全部变更日志吗？', ()=>{
+    CHANGELOG=[]; saveLS(LS_KEYS.log, CHANGELOG); renderLogPanel(); toast('日志已清空','ok');
+  }));
+
+  initCharts();
+  renderInputPanel();
+  renderHistory();
+  renderSettingsPanel();
+  renderLogPanel();
+
+  // 初次进入自动计算一次以便结果面板有数据
+  const res = compute(INPUTS, COEF);
+  renderResult(res);
+}
+document.addEventListener('DOMContentLoaded', init);
+
+// 供内联 onclick 使用
+window.loadRecord = loadRecord;
+window.duplicateRecord = duplicateRecord;
+window.deleteRecord = deleteRecord;
+</script>
+</body>
+</html>
